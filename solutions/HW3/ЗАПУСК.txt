@@ -1,0 +1,70 @@
+ДЗ №3 — запуск на Windows
+Выполнил студент группы ИУ6-54Б Гайсин М.В.
+
+Подготовка (один раз)
+1. Создайте приложение Telegram на https://my.telegram.org и получите api_id/api_hash.
+2. Используемая здесь версия Python 3.14 требует актуальные версии клиентов:
+
+   $root = "C:\Users\Marsel\Desktop\BigData HomeWork"
+   & "$root\tools\venv\Scripts\python.exe" -m pip install "kafka-python==3.0.13" "Telethon==1.46.0"
+
+3. Kafka 4.4.0 работает в режиме KRaft (ZooKeeper не нужен). Ее Windows scripts
+   некорректно обрабатывают пробелы в пути, поэтому создайте временный диск Z:
+   (если Z: занято, выберите другую свободную букву):
+
+   subst Z: "$root"
+   $kafka = "Z:\tools\kafka_2.13-4.4.0"
+   $env:JAVA_HOME = "$root\tools\jdk-17.0.21.1+2"
+   $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+   Set-Location $kafka
+   $clusterId = .\bin\windows\kafka-storage.bat random-uuid
+   .\bin\windows\kafka-storage.bat format --cluster-id $clusterId --config .\config\server.properties --standalone
+
+Форматирование хранилища выполняется только один раз. После этого запускайте Kafka
+в отдельном окне PowerShell:
+
+   $root = "C:\Users\Marsel\Desktop\BigData HomeWork"
+   $env:JAVA_HOME = "$root\tools\jdk-17.0.21.1+2"
+   $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+   $kafka = "Z:\tools\kafka_2.13-4.4.0"
+   Set-Location $kafka
+   .\bin\windows\kafka-server-start.bat .\config\server.properties
+
+Запуск заданий
+Оставьте Kafka запущенной. В отдельных окнах PowerShell выполните команды ниже.
+Укажите свои учетные данные Telegram только в локальном окне PowerShell:
+
+Окно 1 — создать Kafka topic:
+
+   $root = "C:\Users\Marsel\Desktop\BigData HomeWork"
+   $env:JAVA_HOME = "$root\tools\jdk-17.0.21.1+2"
+   $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+   Set-Location "Z:\tools\kafka_2.13-4.4.0"
+   .\bin\windows\kafka-topics.bat --bootstrap-server localhost:9092 --create --if-not-exists --topic telegram_messages
+
+Окно 2 — запустить Spark consumer:
+
+   $root = "C:\Users\Marsel\Desktop\BigData HomeWork"
+   Set-Location "$root\BigDataProc_HomeWorks\solutions\HW3"
+   & "$root\tools\venv\Scripts\python.exe" .\spark_stream_processor.py
+
+Окно 3 — запустить Telegram producer:
+
+   $root = "C:\Users\Marsel\Desktop\BigData HomeWork"
+   $env:TELEGRAM_API_ID = "ваш_api_id"
+   $env:TELEGRAM_API_HASH = "ваш_api_hash"
+   $env:KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
+   Set-Location "$root\BigDataProc_HomeWorks\solutions\HW3"
+   & "$root\tools\venv\Scripts\python.exe" .\telegram_to_kafka.py
+
+При первом запуске producer войдите в Telegram по номеру телефона и коду. Файл
+сессии хранится вне репозитория в %USERPROFILE%\.bigdata-homework.
+Consumer читает сообщения с начала очереди, считает окна 1 и 10 минут со сдвигом
+30 секунд и сохраняет счетчики собственных имен каждую минуту. По умолчанию он
+останавливается через 30 минут и печатает 10 самых частых слов. Ctrl+C также
+корректно останавливает поток и печатает накопленную статистику.
+При первом запуске Spark скачивает Kafka connector из Maven Central, поэтому
+нужен доступ к интернету.
+
+Файлы результатов: solutions\HW3\output\names_ГГГГММДД_ЧЧММ.txt и
+solutions\HW3\output\names_by_channel_ГГГГММДД_ЧЧММ.txt.
